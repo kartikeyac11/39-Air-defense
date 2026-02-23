@@ -1,0 +1,1610 @@
+% ============================================================
+%  Vision-Based Tracking Gimbal: A Technical Monograph
+%  Geometry, Estimation, Control, and Implementation
+% ============================================================
+\documentclass[12pt,a4paper]{article}
+
+% ---- Encoding & fonts ----
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% ---- Mathematics ----
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{bm}          % bold math symbols
+\usepackage{bbm}         % blackboard bold
+\usepackage{siunitx}     % SI units
+
+% ---- Graphics & diagrams ----
+\usepackage{tikz}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{
+  arrows.meta,
+  backgrounds,
+  calc,
+  decorations.pathmorphing,
+  decorations.markings,
+  fit,
+  matrix,
+  patterns,
+  positioning,
+  shapes.geometric,
+  shapes.multipart,
+  shadows,
+  automata
+}
+
+% ---- Page layout ----
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+% ---- Tables ----
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+
+% ---- Hyperlinks & references ----
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=green!50!black,urlcolor=blue]{hyperref}
+\usepackage{cleveref}
+
+% ---- Captions ----
+\usepackage{caption}
+\usepackage{subcaption}
+\captionsetup{font=small,labelfont=bf}
+
+% ---- Algorithms ----
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+% ---- Header/footer ----
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small Vision-Based Tracking Gimbal}
+\rhead{\small Technical Monograph}
+\cfoot{\thepage}
+
+% ---- Custom theorem environments ----
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+\newtheorem{example}{Example}[section]
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}{Proposition}[section]
+
+% ---- Custom commands ----
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\SO}{\mathrm{SO}}
+\newcommand{\se}{\mathfrak{se}}
+\newcommand{\so}{\mathfrak{so}}
+\newcommand{\eye}{\mathbf{I}}
+\newcommand{\vect}[1]{\bm{#1}}
+\newcommand{\mat}[1]{\mathbf{#1}}
+\newcommand{\skew}[1]{[#1]_\times}
+\newcommand{\norm}[1]{\left\lVert#1\right\rVert}
+\newcommand{\abs}[1]{\left\lvert#1\right\rvert}
+\newcommand{\transpose}{^\top}
+\newcommand{\inv}{^{-1}}
+\newcommand{\ddt}{\frac{\mathrm{d}}{\mathrm{d}t}}
+\newcommand{\pd}[2]{\frac{\partial #1}{\partial #2}}
+\newcommand{\cross}{\times}
+
+% ---- TikZ styles ----
+\tikzset{
+  block/.style={
+    draw, rectangle, rounded corners=4pt,
+    minimum width=2.4cm, minimum height=1.0cm,
+    text centered, font=\small,
+    fill=blue!8, draw=blue!50!black, line width=0.8pt
+  },
+  sumblock/.style={
+    draw, circle, minimum size=0.8cm,
+    fill=orange!15, draw=orange!70!black, line width=0.8pt,
+    font=\small
+  },
+  arrow/.style={-{Stealth[length=6pt]}, line width=0.9pt},
+  darrow/.style={-{Stealth[length=6pt]}, line width=0.9pt, dashed},
+  signal/.style={font=\scriptsize, inner sep=2pt},
+  cloudblock/.style={
+    draw, ellipse, minimum width=2.4cm, minimum height=1.0cm,
+    text centered, font=\small,
+    fill=green!8, draw=green!50!black, line width=0.8pt
+  },
+  decisionblock/.style={
+    draw, diamond, aspect=2, minimum width=2.8cm, minimum height=0.9cm,
+    text centered, font=\scriptsize,
+    fill=yellow!15, draw=yellow!60!black, line width=0.8pt
+  },
+  ioblock/.style={
+    draw, trapezium, trapezium left angle=70, trapezium right angle=110,
+    minimum width=2.4cm, minimum height=0.9cm,
+    text centered, font=\small,
+    fill=purple!10, draw=purple!50!black, line width=0.8pt
+  }
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% ---- Title page ----
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\LARGE\bfseries Vision-Based Tracking Gimbal}\\[0.8em]
+  {\large\itshape A Technical Monograph on Geometry, Estimation,\\
+   Control Theory, and Real-Time Implementation}\\[2em]
+  \rule{0.6\linewidth}{0.4pt}\\[2em]
+  {\large Graduate-Level Course in\\
+   Robotics, Control Systems, and Computer Vision}\\[3em]
+  {\large\today}\\[4em]
+  \begin{abstract}
+    \noindent
+    This monograph presents a rigorous, self-contained treatment of the
+    science and engineering behind a miniature vision-based pan-tilt
+    tracking gimbal—a system that uses a camera to detect and lock onto
+    a moving target, continuously reorienting itself to keep the target
+    centred in the field of view.  Although modest in hardware complexity,
+    such a system touches virtually every foundational topic in modern
+    robotics and control: three-dimensional rigid-body geometry, the
+    mathematics of rotation groups, pinhole camera projection, probabilistic
+    state estimation, feedback control design, real-time digital
+    implementation, and sensor–actuator interfacing.
+    %
+    We develop the theory from first principles, beginning with coordinate
+    frames and the special orthogonal group $\SO(3)$, through Euler angles,
+    rotation matrices, and quaternions, and then building the complete
+    sensing–estimation–control–actuation loop.  Kinematic and dynamic
+    models of the gimbal are derived and the classical PID family as well
+    as geometric (quaternion-based) control laws are presented.  Optimal
+    linear estimation via the Kalman filter and its nonlinear extension
+    are introduced and connected to the practical filtering pipeline.
+    Finally, we discuss the implementation split between a high-level
+    vision computer and a real-time microcontroller, real-time
+    communication, failure modes, and directions for further research.
+    %
+    The goal is to give the reader a unified picture of how geometry,
+    probability, dynamics, and control interlock to produce a working
+    real-time system.
+  \end{abstract}
+  \vfill
+  \small\textit{Non-weaponised educational system. All content is for
+  academic purposes only.}
+\end{titlepage}
+
+\tableofcontents
+\clearpage
+\listoffigures
+\clearpage
+
+% ============================================================
+\section{Introduction}
+\label{sec:intro}
+% ============================================================
+
+\subsection{Motivation and Scope}
+
+Tracking a moving object with a steered sensor—a camera, a radar
+antenna, a laser range-finder—is one of the oldest problems in
+applied control.  Historically the problem was studied for fire-control
+systems during the Second World War and led directly to the birth of
+modern control theory through the work of Wiener, Nyquist, and Bode.
+Today the same loop, with vastly improved sensors and computation,
+appears in:
+\begin{itemize}
+  \item unmanned aerial vehicle (UAV) stabilisation and target following,
+  \item camera gimbals for cinematography and broadcast,
+  \item spacecraft attitude determination and control systems (ADCS),
+  \item robotic heads and eye-in-hand vision systems,
+  \item telescope mounts and astronomical tracking,
+  \item industrial machine-vision inspection rigs.
+\end{itemize}
+
+The miniature pan-tilt turret discussed here is intentionally simple—two
+servo-driven rotational joints carrying a small camera—yet it is rich
+enough to expose every layer of the sensing–estimation–control–actuation
+stack in a tangible, testable way.  \Cref{fig:system_photo_concept}
+shows the conceptual geometry.
+
+\subsection{The Closed-Loop Stack}
+
+All tracking systems share a common logical structure, which we call the
+\emph{closed-loop stack}:
+
+\begin{enumerate}
+  \item \textbf{Sensing.}  A camera (or other sensor) measures the
+        environment and produces raw data.
+  \item \textbf{Perception / Detection.}  Image-processing algorithms
+        locate the target in pixel coordinates.
+  \item \textbf{State Estimation.}  A filter combines noisy measurements
+        with a dynamic model to produce a best estimate of the target's
+        position, velocity, and the gimbal's own orientation.
+  \item \textbf{Control.}  A controller computes the torque (or
+        position/velocity command) needed to minimise the pointing error.
+  \item \textbf{Actuation.}  Motors convert electrical commands into
+        mechanical torque.
+  \item \textbf{Mechanics.}  The gimbal rotates; the camera moves; a
+        new image is captured.
+\end{enumerate}
+
+Each step introduces delay, noise, nonlinearity, or saturation.
+Understanding and mitigating these effects is the central engineering
+challenge.
+
+\subsection{Document Road Map}
+
+\Cref{sec:architecture} establishes the overall system architecture.
+\Cref{sec:coord} introduces coordinate frames.
+\Cref{sec:rotation} develops rotation mathematics.
+\Cref{sec:camera} covers the camera and vision model.
+\Cref{sec:estimation} presents state estimation including the Kalman
+filter.
+\Cref{sec:dynamics} derives the gimbal dynamics.
+\Cref{sec:control} develops control laws.
+\Cref{sec:closedloop} assembles the closed loop.
+\Cref{sec:implementation} discusses real-time implementation.
+\Cref{sec:failures} covers failure modes.
+\Cref{sec:extensions} outlines research extensions.
+\Cref{sec:conclusion} concludes.
+
+% ============================================================
+\section{System Architecture}
+\label{sec:architecture}
+% ============================================================
+
+\subsection{High-Level Overview}
+
+The system consists of three physical subsystems connected by
+software:
+
+\begin{description}
+  \item[Camera and optics.]  A small CMOS sensor with a fixed-focal-length
+    lens, rigidly mounted on the output shaft of the tilt axis.
+  \item[Mechanical gimbal.]  Two revolute joints (pan about the vertical
+    axis $z$, tilt about the transverse axis $y$) driven by
+    servo motors or stepper motors.
+  \item[Computing stack.]  A high-level processor (e.g., a laptop or
+    single-board computer running Linux) handles image acquisition,
+    target detection, and the outer estimation/control loop.
+    A microcontroller (e.g., STM32, Arduino, ESP32) handles the
+    inner servo/motor control loop at higher bandwidth.
+\end{description}
+
+\subsection{Block Diagram}
+
+\Cref{fig:block_diagram} shows the full signal-flow block diagram.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.3cm and 2.0cm, auto]
+  % Nodes
+  \node[block] (camera)    {Camera\\Sensor};
+  \node[block, right=of camera] (vision)   {Vision /\\Detection};
+  \node[block, right=of vision] (estimator){State\\Estimator};
+  \node[block, right=of estimator] (controller){Controller};
+  \node[block, below=1.8cm of controller] (actuators){Actuators\\(Motors)};
+  \node[block, left=of actuators] (mechanics){Gimbal\\Mechanics};
+  \node[block, left=of mechanics] (sensor2) {Angle\\Sensors};
+
+  % Main forward path arrows
+  \draw[arrow] (camera)     -- node[signal,above]{image $\mat{I}_k$} (vision);
+  \draw[arrow] (vision)     -- node[signal,above]{pixel\\[-2pt]$(u,v)$} (estimator);
+  \draw[arrow] (estimator)  -- node[signal,above]{$\hat{\vect{x}}$} (controller);
+  \draw[arrow] (controller) -- node[signal,right]{$\vect{\tau}$} (actuators);
+
+  % Actuation to mechanics
+  \draw[arrow] (actuators)  -- node[signal,below]{shaft\\torque} (mechanics);
+
+  % Feedback path
+  \draw[arrow] (mechanics)  -- node[signal,below]{$(\theta_p,\theta_t)$} (sensor2);
+  \draw[arrow] (sensor2)    -- node[signal,left]{measured\\angles} (estimator);
+
+  % Wrap-around feedback: mechanics affects camera view
+  \draw[arrow] (mechanics.north) -- ++(0,0.6) -| node[signal,above left]{camera moves} (camera.north);
+
+  % Reference input
+  \node[left=1.2cm of camera] (ref) {};
+  \draw[darrow] (ref) -- node[signal,above]{scene} (camera);
+
+  % Dashed box for high-level PC
+  \begin{scope}[on background layer]
+    \node[draw=blue!50, dashed, thick, rounded corners, fill=blue!4,
+          fit=(camera)(vision)(estimator)(controller),
+          label={[blue!60!black]above:\small High-level Computer (PC / SBC)}]
+          (pcbox) {};
+  \end{scope}
+
+  % Dashed box for microcontroller
+  \begin{scope}[on background layer]
+    \node[draw=red!50, dashed, thick, rounded corners, fill=red!4,
+          fit=(actuators)(mechanics)(sensor2),
+          label={[red!60!black]below:\small Microcontroller / Servo Driver}]
+          (mcbox) {};
+  \end{scope}
+
+  % Communication arrow between domains
+  \draw[arrow, orange!80!black, line width=1.2pt]
+    (controller.south) -- ++(0,-0.35)
+    node[signal, right, orange!80!black]{\scriptsize serial / USB};
+\end{tikzpicture}
+\caption{Top-level signal-flow block diagram of the vision-based tracking
+gimbal.  Blue dashed region: computations executed on the high-level
+processor.  Red dashed region: real-time execution on the
+microcontroller.}
+\label{fig:block_diagram}
+\end{figure}
+
+\subsection{Hardware–Software Split}
+
+\paragraph{High-level computer (PC or single-board computer).}
+\begin{itemize}
+  \item Runs a full operating system (Linux preferred for real-time
+        extensions).
+  \item Acquires frames from the camera via USB or MIPI CSI.
+  \item Executes object detection (contour analysis, colour segmentation,
+        or a learned detector).
+  \item Runs the state estimator (Kalman filter) at the frame rate,
+        typically \SI{30}{\hertz}–\SI{120}{\hertz}.
+  \item Computes the outer control loop command and sends it to the
+        microcontroller via serial communication.
+\end{itemize}
+
+\paragraph{Microcontroller.}
+\begin{itemize}
+  \item Receives desired angle or torque commands from the PC.
+  \item Closes the inner loop at \SI{1}{\kilo\hertz}–\SI{5}{\kilo\hertz},
+        using encoder/potentiometer feedback.
+  \item Generates PWM signals or step/direction pulses to the motors.
+  \item Reports current angle back to the PC at each control cycle.
+\end{itemize}
+
+This split is standard in modern robotics: the high-level machine
+handles perception and planning (computationally intensive, soft
+real-time), while the microcontroller handles low-latency, hard
+real-time actuation.
+
+% ============================================================
+\section{Coordinate Systems and Geometry}
+\label{sec:coord}
+% ============================================================
+
+\subsection{Reference Frames}
+
+A precise tracking system requires careful bookkeeping of reference
+frames.  We define three principal frames:
+
+\begin{definition}[World Frame $\mathcal{F}_W$]
+  An inertial frame fixed to the ground (or the room).  The $z$-axis
+  points upward, $x$ points North (or forward), $y$ points East (or
+  right).  All absolute positions and orientations are ultimately
+  expressed in this frame.
+\end{definition}
+
+\begin{definition}[Turret Frame $\mathcal{F}_T$]
+  A frame whose origin coincides with the intersection of the pan and
+  tilt axes.  It is obtained from $\mathcal{F}_W$ by a rotation about
+  the world $z$-axis by the pan angle $\theta_p$, followed by a
+  rotation about the (body-fixed) $y$-axis by the tilt angle
+  $\theta_t$.
+\end{definition}
+
+\begin{definition}[Camera Frame $\mathcal{F}_C$]
+  A frame rigidly attached to the camera body.  Its $z$-axis ($z_C$)
+  is the optical axis (pointing forward out of the lens), $x_C$ points
+  right in the image, and $y_C$ points downward (following the standard
+  OpenCV/vision convention).  This frame is related to $\mathcal{F}_T$
+  by a fixed (calibrated) rigid body transformation.
+\end{definition}
+
+\subsection{Pan-Tilt Kinematics}
+
+A two-DOF pan-tilt mechanism performs the following sequence of
+rotations:
+
+\begin{enumerate}
+  \item \textbf{Pan:} rotate about $\hat{z}_W$ by angle $\theta_p$.
+  \item \textbf{Tilt:} rotate about the (now-rotated) $\hat{y}_T$ by
+        angle $\theta_t$.
+\end{enumerate}
+
+The composite rotation that transforms a vector from $\mathcal{F}_T$
+to $\mathcal{F}_W$ is:
+\begin{equation}
+  \mat{R}_{WT} = \mat{R}_z(\theta_p)\,\mat{R}_y(\theta_t),
+  \label{eq:Rwt}
+\end{equation}
+where
+\begin{equation}
+  \mat{R}_z(\theta_p) = \begin{pmatrix}
+    \cos\theta_p & -\sin\theta_p & 0 \\
+    \sin\theta_p &  \cos\theta_p & 0 \\
+    0            &  0            & 1
+  \end{pmatrix}, \quad
+  \mat{R}_y(\theta_t) = \begin{pmatrix}
+    \cos\theta_t  & 0 & \sin\theta_t \\
+    0             & 1 & 0 \\
+    -\sin\theta_t & 0 & \cos\theta_t
+  \end{pmatrix}.
+\end{equation}
+
+A point expressed in the turret frame, $\vect{p}_T$, is expressed in
+the world frame as $\vect{p}_W = \mat{R}_{WT}\,\vect{p}_T$.
+
+\subsection{Full 3-D Orientation vs.\ Pan-Tilt}
+
+A full, unconstrained rigid body in 3D has six degrees of freedom:
+three translational and three rotational.  The pan-tilt gimbal
+constrains translation (the origin is fixed) and allows only two of
+the three rotational DOF.  The third rotational DOF (roll about the
+optical axis) is mechanically locked.  This simplification is
+exploited throughout the design but also introduces the \emph{Euler
+angle singularity} discussed in \cref{sec:gimbal_lock}.
+
+% ============================================================
+\section{Representations of Rotation}
+\label{sec:rotation}
+% ============================================================
+
+The set of all $3\times 3$ rotation matrices forms the \emph{special
+orthogonal group}:
+\begin{equation}
+  \SO(3) \triangleq \bigl\{\mat{R}\in\R^{3\times 3}
+    \mid \mat{R}\mat{R}\transpose = \eye,\;\det(\mat{R})=+1 \bigr\}.
+\end{equation}
+It is a smooth three-dimensional manifold (a Lie group), meaning that
+globally it cannot be covered by a single chart without
+singularities—a fundamental obstruction for any three-parameter
+parameterisation.
+
+\subsection{Rotation Matrices}
+
+A rotation matrix $\mat{R}\in\SO(3)$ encodes a pure rotation with no
+scaling or shearing.  Elementary rotations about the coordinate axes
+are given by the matrices in \cref{eq:Rwt} and their $x$-axis
+counterpart:
+\begin{equation}
+  \mat{R}_x(\phi) = \begin{pmatrix}
+    1 & 0       &  0       \\
+    0 & \cos\phi & -\sin\phi \\
+    0 & \sin\phi &  \cos\phi
+  \end{pmatrix}.
+\end{equation}
+
+\paragraph{Composition.} Two successive rotations compose as
+$\mat{R}_{total} = \mat{R}_2\,\mat{R}_1$ (right-to-left convention:
+$\mat{R}_1$ is applied first).
+
+\paragraph{Properties.}
+\begin{align}
+  \mat{R}\inv &= \mat{R}\transpose, &
+  \det(\mat{R}) &= +1, &
+  \norm{\mat{R}\vect{v}} &= \norm{\vect{v}}\;\forall\,\vect{v}.
+\end{align}
+
+\paragraph{Pros.}  No singularities; matrix–vector multiplication is
+straightforward; directly useful for coordinate transformations.
+
+\paragraph{Cons.}  Nine parameters with six constraints; inefficient
+for storage and integration; hard to interpolate smoothly.
+
+\subsection{Euler Angles}
+
+\begin{definition}[Euler Angles (ZYX / Yaw-Pitch-Roll)]
+  Any rotation can be decomposed (non-uniquely) as three successive
+  rotations:
+  \begin{equation}
+    \mat{R} = \mat{R}_z(\psi)\,\mat{R}_y(\theta)\,\mat{R}_x(\phi),
+    \label{eq:euler_zyx}
+  \end{equation}
+  where $\psi$ is the \emph{yaw} angle, $\theta$ the \emph{pitch}
+  angle, and $\phi$ the \emph{roll} angle.
+\end{definition}
+
+Expanding \cref{eq:euler_zyx}:
+\begin{equation}
+\mat{R} =
+\begin{pmatrix}
+  c_\psi c_\theta & c_\psi s_\theta s_\phi - s_\psi c_\phi &
+                    c_\psi s_\theta c_\phi + s_\psi s_\phi \\
+  s_\psi c_\theta & s_\psi s_\theta s_\phi + c_\psi c_\phi &
+                    s_\psi s_\theta c_\phi - c_\psi s_\phi \\
+  -s_\theta       & c_\theta s_\phi                        & c_\theta c_\phi
+\end{pmatrix},
+\label{eq:euler_full}
+\end{equation}
+where $c_\alpha \triangleq \cos\alpha$, $s_\alpha \triangleq \sin\alpha$.
+
+\subsubsection{Gimbal Lock}
+\label{sec:gimbal_lock}
+
+The angular velocity vector $\vect{\omega}$ expressed in the body frame
+is related to the Euler-angle rates by the kinematic differential
+equation:
+\begin{equation}
+  \begin{pmatrix} \omega_x \\ \omega_y \\ \omega_z \end{pmatrix}
+  =
+  \underbrace{
+  \begin{pmatrix}
+    1 & 0         & -\sin\theta \\
+    0 & \cos\phi  &  \sin\phi\cos\theta \\
+    0 & -\sin\phi &  \cos\phi\cos\theta
+  \end{pmatrix}
+  }_{\mat{E}(\phi,\theta)}
+  \begin{pmatrix} \dot\phi \\ \dot\theta \\ \dot\psi \end{pmatrix}.
+  \label{eq:euler_kinematics}
+\end{equation}
+
+The \emph{gimbal lock} singularity occurs when $\theta = \pm\pi/2$.
+At this configuration:
+\begin{equation}
+  \mat{E}\big|_{\theta=\pi/2} =
+  \begin{pmatrix}
+    1 & 0 & -1 \\ 0 & \cos\phi & 0 \\ 0 & -\sin\phi & 0
+  \end{pmatrix},
+\end{equation}
+which has \textbf{rank 2} (one singular value vanishes).  The matrix
+$\mat{E}$ becomes non-invertible: a whole direction of angular velocity
+cannot be expressed as a rate of change of Euler angles.  Geometrically,
+the first and third axes of rotation become collinear, so the
+system ``loses'' one degree of freedom—it cannot instantaneously rotate
+about the collapsed axis without first moving out of the singular
+configuration.
+
+\begin{remark}
+  For a \emph{pan-tilt} gimbal where the tilt is bounded away from
+  $\pm 90°$, Euler angles (equivalently, pan/tilt angles) are
+  non-singular and perfectly adequate.  For a full 3-axis gimbal or
+  for spacecraft attitude control, quaternions or rotation matrices
+  are strongly preferred.
+\end{remark}
+
+\subsection{Quaternions}
+
+\begin{definition}[Unit Quaternion]
+  A unit quaternion is a four-tuple $\vect{q} = (q_w, q_x, q_y, q_z)
+  \in\R^4$ satisfying $\norm{\vect{q}}=1$.  It represents a rotation
+  by angle $\alpha$ about unit axis $\hat{n}$ as
+  \begin{equation}
+    \vect{q} = \Bigl(\cos\tfrac{\alpha}{2},\;
+               \hat{n}\sin\tfrac{\alpha}{2}\Bigr).
+    \label{eq:quat_axis_angle}
+  \end{equation}
+\end{definition}
+
+\paragraph{Quaternion product.}  For two quaternions
+$\vect{p} = (p_w, \vect{p}_v)$ and $\vect{q} = (q_w, \vect{q}_v)$:
+\begin{equation}
+  \vect{p}\otimes\vect{q} =
+  \begin{pmatrix}
+    p_w q_w - \vect{p}_v\cdot\vect{q}_v \\
+    p_w\,\vect{q}_v + q_w\,\vect{p}_v + \vect{p}_v\times\vect{q}_v
+  \end{pmatrix}.
+  \label{eq:quat_product}
+\end{equation}
+
+\paragraph{Rotation of a vector.}  A vector $\vect{v}\in\R^3$ is rotated
+as:
+\begin{equation}
+  \vect{v}' = \vect{q}\otimes(0,\vect{v})\otimes\vect{q}^*,
+  \label{eq:quat_rot}
+\end{equation}
+where the conjugate $\vect{q}^* = (q_w, -q_x, -q_y, -q_z)$.
+
+\paragraph{Quaternion to rotation matrix.}  Given
+$\vect{q}=(q_w,q_x,q_y,q_z)$:
+\begin{equation}
+  \mat{R}(\vect{q}) = \begin{pmatrix}
+  1-2(q_y^2+q_z^2) & 2(q_xq_y - q_wq_z) & 2(q_xq_z + q_wq_y) \\
+  2(q_xq_y + q_wq_z) & 1-2(q_x^2+q_z^2) & 2(q_yq_z - q_wq_x) \\
+  2(q_xq_z - q_wq_y) & 2(q_yq_z + q_wq_x) & 1-2(q_x^2+q_y^2)
+  \end{pmatrix}.
+  \label{eq:quat_to_R}
+\end{equation}
+
+\paragraph{Kinematic differential equation.}  The time evolution of a
+quaternion given body angular velocity $\vect{\omega}=({\omega}_x,
+{\omega}_y, {\omega}_z)$ is:
+\begin{equation}
+  \dot{\vect{q}} = \frac{1}{2}\,\mat{\Omega}(\vect{\omega})\,\vect{q},
+  \quad
+  \mat{\Omega}(\vect{\omega}) =
+  \begin{pmatrix}
+     0        & -\omega_x & -\omega_y & -\omega_z \\
+     \omega_x &  0        &  \omega_z & -\omega_y \\
+     \omega_y & -\omega_z &  0        &  \omega_x \\
+     \omega_z &  \omega_y & -\omega_x &  0
+  \end{pmatrix}.
+  \label{eq:qdot}
+\end{equation}
+This is \emph{globally non-singular}—there is no gimbal lock.
+
+\paragraph{Double cover.}  Note that $\vect{q}$ and $-\vect{q}$
+represent the same rotation.  This double cover of $\SO(3)$ by the
+unit sphere $S^3$ must be handled carefully (always choose the
+quaternion closest to the previous one to avoid a sign flip in the
+error computation).
+
+\subsection{Comparison of Representations}
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of rotation representations.}
+\label{tab:rotation_comparison}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Property & Euler Angles & Rot.\ Matrix & Quaternion \\
+\midrule
+Number of parameters     & 3          & 9 (6 constraints) & 4 (1 constraint) \\
+Singularity-free         & No         & Yes               & Yes \\
+Minimal parameterisation & Yes        & No                & No \\
+Composition speed        & Slow       & $O(27)$ mults     & $O(16)$ mults \\
+Interpolation            & Poor       & Difficult         & Slerp (easy) \\
+Integration              & Singular   & Drift (need proj) & Simple \cref{eq:qdot} \\
+Human interpretability   & Excellent  & Poor              & Poor \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Summary.}  For a pan-tilt gimbal with limited range, Euler
+angles (pan, tilt) are sufficient and intuitive.  For a 3-axis system
+or whenever stability near $\pm 90°$ pitch matters, quaternions or
+rotation matrices should be used.  The deeper algebraic structure of
+$\SO(3)$ and its Lie algebra $\so(3)$ underpins modern geometric
+control, discussed briefly in \cref{sec:geo_control}.
+
+% ============================================================
+\section{Camera and Vision Model}
+\label{sec:camera}
+% ============================================================
+
+\subsection{Pinhole Camera Model}
+
+The pinhole camera model is the standard first-order approximation to a
+real lens system.  A 3D point $\vect{P}_C = (X, Y, Z)\transpose$
+expressed in the camera frame is projected to a 2D image point
+$\vect{m} = (u, v)\transpose$ in pixel coordinates by:
+
+\begin{equation}
+  \lambda
+  \begin{pmatrix} u \\ v \\ 1 \end{pmatrix}
+  =
+  \underbrace{
+  \begin{pmatrix}
+    f_x & 0   & c_x \\
+    0   & f_y & c_y \\
+    0   & 0   & 1
+  \end{pmatrix}
+  }_{\mat{K}\;(\text{intrinsic matrix})}
+  \begin{pmatrix} X \\ Y \\ Z \end{pmatrix},
+  \label{eq:pinhole}
+\end{equation}
+where $\lambda = Z$ (the depth), $f_x = f/s_x$ and $f_y = f/s_y$ are
+the focal lengths in pixels ($f$ is the physical focal length, $s_x,
+s_y$ are pixel sizes), and $(c_x, c_y)$ is the principal point (image
+centre in pixels).
+
+Dividing through by $\lambda$:
+\begin{equation}
+  u = f_x\,\frac{X}{Z} + c_x, \qquad
+  v = f_y\,\frac{Y}{Z} + c_y.
+  \label{eq:proj}
+\end{equation}
+
+\subsection{World-to-Image Projection}
+
+A world point $\vect{P}_W$ is projected to the image via:
+\begin{equation}
+  \vect{p}_{px} = \Pi\!\left(\mat{K}\bigl[\mat{R}_{CW}\mid
+  \vect{t}_{CW}\bigr]\,\tilde{\vect{P}}_W\right),
+  \label{eq:world2img}
+\end{equation}
+where $\tilde{\vect{P}}_W$ is the homogeneous world point,
+$[\mat{R}_{CW}\mid\vect{t}_{CW}]$ is the $3\times 4$ extrinsic matrix
+(camera pose relative to world), and $\Pi$ is the homogeneous
+normalisation function $\Pi(\vect{x}) = (x_1/x_3, x_2/x_3)$.
+
+For our turret, $[\mat{R}_{CW}\mid\vect{t}_{CW}]$ changes every
+control cycle as the gimbal moves.  Computing the \emph{expected} pixel
+location of a target is central to the Kalman filter's measurement
+model.
+
+\subsection{Image-Plane Angular Error}
+
+Given a pixel measurement $(u_m, v_m)$ of the target and the image
+centre $(c_x, c_y)$, the angular pointing error in the camera frame is:
+\begin{equation}
+  \delta\phi = \arctan\!\left(\frac{u_m - c_x}{f_x}\right),
+  \qquad
+  \delta\psi = \arctan\!\left(\frac{v_m - c_y}{f_y}\right).
+  \label{eq:pixel_error}
+\end{equation}
+For small errors ($|\delta\phi|, |\delta\psi| \ll 1$ rad):
+\begin{equation}
+  \delta\phi \approx \frac{u_m - c_x}{f_x}, \qquad
+  \delta\psi \approx \frac{v_m - c_y}{f_y}.
+  \label{eq:pixel_error_approx}
+\end{equation}
+These angular errors directly feed the control law.
+
+\subsection{Target Detection Pipeline}
+
+The detection pipeline produces a pixel observation $(u_m, v_m)$ (and
+possibly a bounding-box size) from each image frame.  The specific
+algorithm depends on the target type; common approaches include:
+
+\begin{enumerate}
+  \item \textbf{Colour segmentation.}  Threshold the image in HSV space
+        to isolate the target by hue/saturation.  Compute the centroid
+        of the largest connected component.  Fast ($<$\,\SI{1}{\milli\second})
+        but sensitive to lighting.
+
+  \item \textbf{Background subtraction.}  Model the background with a
+        Gaussian mixture model and subtract it to reveal foreground
+        blobs.  Robust to lighting; fails when the camera itself moves
+        (which it does here).
+
+  \item \textbf{Feature matching.}  Extract keypoints (SIFT, ORB, AKAZE)
+        from a reference image of the target and match them in the
+        current frame.  Estimate the target pose via PnP.  Robust,
+        but slow.
+
+  \item \textbf{Learned detector.}  A convolutional neural network (e.g.,
+        YOLO, SSD) predicts bounding boxes.  State of the art accuracy;
+        requires a GPU for real-time performance.
+
+  \item \textbf{Correlation tracker (KCF, MOSSE).}  Initialise on
+        the target bounding box; track by maximising cross-correlation
+        in frequency domain.  Very fast (\SI{200}{\hertz}+), but
+        drifts without periodic re-detection.
+\end{enumerate}
+
+In practice a two-stage pipeline is used: a slow but accurate
+\emph{detector} runs periodically to initialise, and a fast
+\emph{tracker} runs every frame.
+
+\subsection{Handling Detection Failures}
+
+When the detector fails (target lost, occlusion), the estimator enters
+a \emph{coasting} mode: it propagates its state forward using only the
+dynamic model (Kalman predict without update) and the controller
+continues to point toward the predicted target location.  A timeout
+causes the system to enter a \emph{search} mode.
+
+% ============================================================
+\section{State Estimation}
+\label{sec:estimation}
+% ============================================================
+
+\subsection{The State Vector}
+
+The \emph{state} of the tracking system is the minimal set of
+variables needed to predict the future evolution of the system.  We
+define:
+\begin{equation}
+  \vect{x} = \begin{pmatrix}
+    \theta_p \\ \theta_t \\ \dot\theta_p \\ \dot\theta_t \\
+    \phi_{e} \\ \psi_{e} \\ \dot\phi_{e} \\ \dot\psi_{e}
+  \end{pmatrix}
+  \in\R^8,
+  \label{eq:state_vector}
+\end{equation}
+where $(\theta_p, \theta_t)$ are the gimbal pan and tilt angles,
+$(\dot\theta_p, \dot\theta_t)$ are their rates, and $(\phi_{e},
+\psi_{e}, \dot\phi_e, \dot\psi_e)$ are the angular position and rate
+of the target \emph{error} in the image plane.  In many implementations
+a simpler state (only pixel error and its derivative) is used.
+
+\subsection{Measurement Noise and Uncertainty}
+
+Every measurement is corrupted by noise:
+\begin{itemize}
+  \item \textbf{Vision noise:} localisation uncertainty of the
+        target centroid in pixels (typically $\sigma \approx 1$–$5$ px).
+  \item \textbf{Encoder noise:} quantisation and electrical noise on
+        angle sensors ($\sigma \approx 0.1$°).
+  \item \textbf{Latency:} the image is captured at time $t$ but processed
+        and acted upon at time $t + \Delta t$, where
+        $\Delta t \approx 10$–$50$ ms.
+\end{itemize}
+
+\subsection{Low-Pass and Complementary Filtering}
+
+A \emph{low-pass filter} applied to the pixel error smooths out
+high-frequency noise:
+\begin{equation}
+  \hat{e}_k = (1-\alpha)\,\hat{e}_{k-1} + \alpha\,e_k^{meas},
+  \label{eq:lpf}
+\end{equation}
+where $0 < \alpha \leq 1$ is the filter gain ($\alpha = 1$ gives no
+filtering; $\alpha \to 0$ gives heavy smoothing but large lag).
+
+A \emph{complementary filter} combines a fast-but-noisy sensor (camera)
+with a slow-but-stable sensor (gyroscope) to get a better estimate:
+\begin{equation}
+  \hat{\theta}_k = \alpha\,(\hat{\theta}_{k-1} + \omega_k\,\Delta t)
+                 + (1-\alpha)\,\theta_k^{vision},
+  \label{eq:comp_filter}
+\end{equation}
+where $\omega_k$ is the gyroscope measurement and $\theta_k^{vision}$
+is the vision-derived angle.  The gyroscope gives high-bandwidth
+\emph{rate} information; the vision gives low-bandwidth but accurate
+\emph{absolute} angle information.
+
+\subsection{The Discrete-Time Kalman Filter}
+\label{sec:kalman}
+
+The Kalman filter is the \emph{optimal} linear estimator in the sense
+of minimum mean-squared error when the system is linear and the noise
+is Gaussian.
+
+\subsubsection{System Model}
+
+We write the discrete-time linear state-space model:
+\begin{align}
+  \vect{x}_{k+1} &= \mat{A}\,\vect{x}_k + \mat{B}\,\vect{u}_k + \vect{w}_k,
+  \label{eq:kf_process}\\
+  \vect{z}_k     &= \mat{H}\,\vect{x}_k + \vect{v}_k,
+  \label{eq:kf_meas}
+\end{align}
+where $\vect{u}_k$ is the control input (known), $\vect{w}_k \sim
+\mathcal{N}(\mathbf{0}, \mat{Q})$ is process noise, and $\vect{v}_k
+\sim \mathcal{N}(\mathbf{0}, \mat{R})$ is measurement noise.
+$\mat{Q}\succeq 0$ and $\mat{R}\succ 0$ are the noise covariance
+matrices.  $\mat{A}$ is the state transition matrix, $\mat{B}$ the
+input matrix, $\mat{H}$ the measurement (observation) matrix.
+
+\subsubsection{Prediction Step (Time Update)}
+
+Given the estimate $\hat{\vect{x}}_{k|k}$ and error covariance
+$\mat{P}_{k|k}$ at time $k$:
+\begin{align}
+  \hat{\vect{x}}_{k+1|k} &= \mat{A}\,\hat{\vect{x}}_{k|k}
+                           + \mat{B}\,\vect{u}_k,
+  \label{eq:kf_pred_x}\\
+  \mat{P}_{k+1|k}        &= \mat{A}\,\mat{P}_{k|k}\,\mat{A}\transpose
+                           + \mat{Q}.
+  \label{eq:kf_pred_P}
+\end{align}
+
+\subsubsection{Update Step (Measurement Update)}
+
+Given a new measurement $\vect{z}_{k+1}$:
+\begin{align}
+  \vect{y}_{k+1}    &= \vect{z}_{k+1} - \mat{H}\,\hat{\vect{x}}_{k+1|k}
+                       \quad\text{(innovation)},
+  \label{eq:kf_innov}\\
+  \mat{S}_{k+1}     &= \mat{H}\,\mat{P}_{k+1|k}\,\mat{H}\transpose + \mat{R}
+                       \quad\text{(innovation covariance)},
+  \label{eq:kf_S}\\
+  \mat{K}_{k+1}     &= \mat{P}_{k+1|k}\,\mat{H}\transpose\,\mat{S}_{k+1}\inv
+                       \quad\text{(Kalman gain)},
+  \label{eq:kf_K}\\
+  \hat{\vect{x}}_{k+1|k+1} &= \hat{\vect{x}}_{k+1|k}
+                            + \mat{K}_{k+1}\,\vect{y}_{k+1},
+  \label{eq:kf_update_x}\\
+  \mat{P}_{k+1|k+1} &= (\eye - \mat{K}_{k+1}\,\mat{H})\,\mat{P}_{k+1|k}.
+  \label{eq:kf_update_P}
+\end{align}
+
+\subsubsection{Intuition Behind the Kalman Gain}
+
+When the measurement noise $\mat{R}$ is large relative to the
+prediction uncertainty $\mat{P}_{k+1|k}$, the gain $\mat{K}\to 0$:
+the filter trusts the model more than the measurement.  Conversely,
+when $\mat{R}\to 0$, $\mat{K}\to\mat{H}\inv$: the estimate simply
+tracks the measurement.  The filter automatically balances the two
+sources of information.
+
+\subsection{Extended Kalman Filter (EKF)}
+
+The turret orientation dynamics are mildly nonlinear (especially in
+3D).  The \emph{Extended Kalman Filter} (EKF) linearises the
+nonlinear model at each time step:
+
+\begin{align}
+  \vect{x}_{k+1} &= f(\vect{x}_k, \vect{u}_k) + \vect{w}_k,\\
+  \vect{z}_k     &= h(\vect{x}_k) + \vect{v}_k,
+\end{align}
+and uses the Jacobians:
+\begin{equation}
+  \mat{F}_k = \pd{f}{\vect{x}}\bigg|_{\hat{\vect{x}}_{k|k}},
+  \quad
+  \mat{H}_k = \pd{h}{\vect{x}}\bigg|_{\hat{\vect{x}}_{k+1|k}}
+\end{equation}
+in place of $\mat{A}$ and $\mat{H}$ respectively.  The prediction and
+update equations are otherwise identical to the linear Kalman filter.
+
+\begin{remark}
+  For quaternion-based estimation, a more principled approach is the
+  \emph{Multiplicative EKF} (MEKF), which keeps the quaternion on the
+  unit sphere by parameterising the error in the Lie algebra $\so(3)$.
+  This is the standard approach in spacecraft ADCS.
+\end{remark}
+
+\subsection{Estimation Pipeline Flowchart}
+
+\Cref{fig:estimation_flowchart} shows the complete estimation pipeline
+executed each control cycle.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.0cm and 2.5cm,
+                    every node/.style={align=center}]
+  % Nodes
+  \node[ioblock]     (start)   {New Camera Frame\\Received};
+  \node[block, below=of start]  (detect)  {Target Detection\\(blob / NN / tracker)};
+  \node[decisionblock, below=of detect] (found)  {Target\\Found?};
+  \node[block, right=3.5cm of found]  (coast)  {Coasting Mode:\\KF Predict Only};
+  \node[block, below=1.3cm of found]  (pixerr) {Compute Pixel\\Error $(e_u, e_v)$};
+  \node[block, below=of pixerr] (kfpred) {KF Predict:\\$\hat{\vect{x}}_{k+1|k}$,\\$\mat{P}_{k+1|k}$};
+  \node[block, below=of kfpred] (kfupd)  {KF Update:\\compute $\mat{K}$,\\$\hat{\vect{x}}_{k+1|k+1}$};
+  \node[block, below=of kfupd]  (output) {Output State Estimate\\$\hat{\vect{x}}$ to Controller};
+  \node[ioblock, below=of output] (end)  {Wait for Next Frame};
+
+  % Arrows
+  \draw[arrow] (start)  -- (detect);
+  \draw[arrow] (detect) -- (found);
+  \draw[arrow] (found)  -- node[signal,left]{Yes} (pixerr);
+  \draw[arrow] (found)  -- node[signal,above]{No} (coast);
+  \draw[arrow] (coast.south) |- (output.east);
+  \draw[arrow] (pixerr) -- (kfpred);
+  \draw[arrow] (kfpred) -- (kfupd);
+  \draw[arrow] (kfupd)  -- (output);
+  \draw[arrow] (output) -- (end);
+  \draw[darrow] (end.south) -- ++(0,-0.6) -- ++(-5.5,0) |- (start.west);
+\end{tikzpicture}
+\caption{State estimation pipeline executed once per camera frame.}
+\label{fig:estimation_flowchart}
+\end{figure}
+
+% ============================================================
+\section{Dynamics of the Turret / Gimbal}
+\label{sec:dynamics}
+% ============================================================
+
+\subsection{Simple Rotational Dynamics}
+
+Each axis of the gimbal is modelled as a single-link rotational system.
+Let $\theta$ be the joint angle, $J$ the moment of inertia about the
+rotation axis, $b$ the viscous friction coefficient, and $\tau$ the
+applied torque.  Newton's second law for rotation gives:
+\begin{equation}
+  J\,\ddot{\theta} + b\,\dot{\theta} = \tau - \tau_{dist},
+  \label{eq:rot_dyn}
+\end{equation}
+where $\tau_{dist}$ lumps together gravity torque, cable stiffness, and
+other disturbances.
+
+\paragraph{Transfer function.}  Taking the Laplace transform with
+$\tau_{dist}=0$:
+\begin{equation}
+  G(s) = \frac{\Theta(s)}{\mathcal{T}(s)} = \frac{1}{Js^2 + bs},
+  \label{eq:tf}
+\end{equation}
+a double integrator with a pole at the origin (pure inertia) and a pole
+at $s = -b/J$ (damping).
+
+\subsection{Coupled Two-Axis Dynamics}
+
+When both axes are active simultaneously, gyroscopic coupling appears.
+Let $\mat{J} = \mathrm{diag}(J_p, J_t)$ be the (approximate diagonal)
+inertia matrix and $\vect{\theta} = (\theta_p, \theta_t)\transpose$.
+The Euler–Lagrange equations give:
+\begin{equation}
+  \mat{J}\,\ddot{\vect{\theta}} + \mat{C}(\dot{\vect{\theta}})\,
+  \dot{\vect{\theta}} + \vect{g}(\vect{\theta}) = \vect{\tau},
+  \label{eq:coupled_dyn}
+\end{equation}
+where $\mat{C}$ is the Coriolis/centripetal matrix and $\vect{g}$
+is the gravity torque vector.  For the small, lightweight turret
+considered here, $\mat{C}$ and $\vect{g}$ are often small enough to
+ignore, reducing to two decoupled instances of \cref{eq:rot_dyn}.
+
+\subsection{Servo Motor Model}
+
+A servo motor with an inner position controller behaves approximately
+as a first-order system:
+\begin{equation}
+  \dot{\theta} = \frac{1}{\tau_s}(\theta^{cmd} - \theta),
+  \quad
+  G_{servo}(s) = \frac{1}{\tau_s s + 1},
+  \label{eq:servo_tf}
+\end{equation}
+where $\tau_s$ is the servo time constant (typically
+$\SI{20}{\milli\second}$–$\SI{100}{\milli\second}$).  This adds lag
+to the loop that must be compensated in controller design.
+
+\subsection{Nonlinearities, Saturation, and Delays}
+
+Real systems deviate from the linear model:
+\begin{itemize}
+  \item \textbf{Angle saturation:}  $\theta_{min} \leq \theta \leq
+        \theta_{max}$ (mechanical hard stops).
+  \item \textbf{Velocity and torque saturation:}  $|\dot\theta| \leq
+        \dot\theta_{max}$, $|\tau| \leq \tau_{max}$ (motor limits).
+  \item \textbf{Stiction (static friction):}  Coulomb friction causes
+        a deadband around zero velocity; the joint ``sticks'' until the
+        torque exceeds a threshold.
+  \item \textbf{Backlash:}  Gear lash introduces hysteresis in the
+        torque–angle relationship.
+  \item \textbf{Time delay:}  End-to-end latency
+        $\Delta t \approx 30$–$100$\,ms (camera exposure + readout +
+        detection + communication).  A delay of $\Delta t$ in a control
+        loop corresponds to a phase lag of $-\omega\Delta t$ rad at
+        frequency $\omega$, which erodes the phase margin and can cause
+        instability.
+\end{itemize}
+
+\begin{remark}
+  Time delay is often the most dangerous nonlinearity in vision-based
+  control.  A pure time delay $e^{-\Delta t s}$ can be approximated by
+  a Padé approximation for analysis but must be carefully accounted for
+  in design.
+\end{remark}
+
+% ============================================================
+\section{Control Theory}
+\label{sec:control}
+% ============================================================
+
+\subsection{Feedback Control Concept}
+
+The core idea of feedback control is to \emph{measure} the actual
+output, \emph{compare} it to the desired output (reference), form an
+\emph{error}, and \emph{compute} an input that drives the error to
+zero.  For our gimbal, the reference is the desired pointing direction
+(or equivalently, the target centred in the image), and the error is
+the pixel offset $\vect{e} = (e_u, e_v)\transpose$.
+
+\subsection{PID Control}
+
+\subsubsection{Proportional Control (P)}
+
+The simplest feedback law applies a torque proportional to the error:
+\begin{equation}
+  \tau(t) = K_p\,e(t),
+  \label{eq:P}
+\end{equation}
+where $K_p > 0$ is the proportional gain.  A pure P controller drives
+the error to a \emph{steady-state offset} (proportional to any
+constant disturbance) because zero torque is needed at steady state
+only if $e = 0$, which requires an infinite gain or zero disturbance.
+
+\subsubsection{Proportional-Derivative Control (PD)}
+
+Adding a derivative term damps oscillations:
+\begin{equation}
+  \tau(t) = K_p\,e(t) + K_d\,\dot{e}(t).
+  \label{eq:PD}
+\end{equation}
+The derivative acts as a \emph{predictive} element: if the error is
+large but shrinking rapidly, the derivative reduces the input to
+avoid overshoot.  The error dynamics of a second-order plant
+$J\ddot\theta = \tau$ with a PD controller satisfy:
+\begin{equation}
+  J\,\ddot{e} + K_d\,\dot{e} + K_p\,e = 0.
+  \label{eq:pd_error_dyn}
+\end{equation}
+This is a damped harmonic oscillator with natural frequency
+$\omega_n = \sqrt{K_p/J}$ and damping ratio
+$\zeta = K_d/(2\sqrt{K_p J})$.
+
+\subsubsection{PID Control (Full)}
+
+Adding an integral term eliminates steady-state error:
+\begin{equation}
+  \tau(t) = K_p\,e(t) + K_i\int_0^t e(\tau)\,\mathrm{d}\tau
+           + K_d\,\dot{e}(t).
+  \label{eq:PID}
+\end{equation}
+In discrete time (sample period $T_s$):
+\begin{equation}
+  \tau_k = K_p\,e_k + K_i\,T_s\sum_{j=0}^{k} e_j
+           + K_d\,\frac{e_k - e_{k-1}}{T_s}.
+  \label{eq:PID_discrete}
+\end{equation}
+
+\paragraph{Anti-windup.}  When the actuator saturates
+($|\tau_k|>\tau_{max}$), the integral term continues to grow
+(\emph{windup}), causing large overshoot when the saturation is
+released.  Anti-windup schemes clamp the integral or back-calculate
+it from the unsaturated output.
+
+\paragraph{Derivative filter.}  The raw derivative $\dot{e}_k$ is
+noisy; a practical implementation filters it:
+\begin{equation}
+  \tilde{d}_k = \alpha_d\,\tilde{d}_{k-1}
+              + (1-\alpha_d)\,\frac{e_k - e_{k-1}}{T_s},
+  \quad 0 < \alpha_d < 1.
+\end{equation}
+
+\subsection{Stability Intuition}
+
+The characteristic polynomial of the closed-loop system with a PID
+controller and a double-integrator plant is:
+\begin{equation}
+  Js^3 + K_d s^2 + K_p s + K_i = 0.
+\end{equation}
+By the Routh–Hurwitz criterion, all roots are in the left half-plane
+(stable) if and only if $K_p, K_d, K_i > 0$ and
+$K_d K_p > J K_i$.  Aggressive gains (too large $K_p$ or $K_i$)
+push the poles into the right half-plane, causing instability.
+
+\subsection{Orientation Control with Euler Angles}
+
+For the pan-tilt gimbal, we define separate error signals for each
+axis:
+\begin{align}
+  e_p(t) &= \theta_p^{ref}(t) - \hat{\theta}_p(t),\\
+  e_t(t) &= \theta_t^{ref}(t) - \hat{\theta}_t(t),
+\end{align}
+and apply independent PID controllers on each axis.  The reference
+angles $\theta_p^{ref}$, $\theta_t^{ref}$ are derived from the image
+angular error via \cref{eq:pixel_error}:
+\begin{equation}
+  \theta_p^{ref} = \hat{\theta}_p + \delta\phi,
+  \qquad
+  \theta_t^{ref} = \hat{\theta}_t + \delta\psi.
+\end{equation}
+
+\subsection{Geometric Control on SO(3)}
+\label{sec:geo_control}
+
+For a full 3-axis gimbal or a quaternion-based system, the Euler-angle
+error is singular near the critical configurations.  A principled
+alternative is to define the error \emph{on the manifold} $\SO(3)$.
+
+\begin{definition}[Quaternion Error]
+  Given the desired attitude $\vect{q}_d$ and the estimated attitude
+  $\hat{\vect{q}}$, the \emph{quaternion error} is:
+  \begin{equation}
+    \vect{q}_e = \vect{q}_d^* \otimes \hat{\vect{q}},
+    \label{eq:quat_error}
+  \end{equation}
+  where $\otimes$ is the quaternion product (\cref{eq:quat_product}).
+\end{definition}
+
+The vector part $\vect{q}_{e,v} = (q_{e,x}, q_{e,y}, q_{e,z})$ of
+the error quaternion is proportional to the rotation axis, and the
+scalar part $q_{e,w} = \cos(\alpha_e/2)$ encodes the error angle
+$\alpha_e$.  A proportional geometric controller is:
+\begin{equation}
+  \vect{\tau} = -K_p\,\mathrm{sign}(q_{e,w})\,\vect{q}_{e,v}
+               - K_d\,\vect{\omega},
+  \label{eq:geo_ctrl}
+\end{equation}
+where $\vect{\omega}$ is the angular velocity.  The $\mathrm{sign}$
+function ensures the controller always takes the \emph{shorter arc}
+around the sphere (resolving the double-cover ambiguity).  This
+controller is provably almost-globally stable on $\SO(3)$—the
+theoretical foundation is developed in \cite{Bullo2004,Lee2010}.
+
+% ============================================================
+\section{Closed-Loop System}
+\label{sec:closedloop}
+% ============================================================
+
+\subsection{Full Feedback Loop}
+
+\Cref{fig:closedloop} shows the complete closed-loop feedback diagram.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[node distance=1.1cm and 2.0cm]
+  % Reference
+  \node (ref) [left=2.5cm of {0,0}] {$\theta^{ref}$};
+
+  % Sum junction
+  \node[sumblock] (sum) at (0,0) {$\Sigma$};
+
+  % Controller
+  \node[block, right=1.3cm of sum]  (ctrl)  {PID\\Controller};
+
+  % Saturation
+  \node[block, right=1.5cm of ctrl] (sat)   {Saturation\\$|\tau|\leq\tau_{max}$};
+
+  % Plant
+  \node[block, right=1.5cm of sat]  (plant) {Gimbal\\Dynamics\\$G(s)$};
+
+  % Servo delay
+  \node[block, below=1.3cm of plant] (delay) {Motor/Servo\\$G_{servo}(s)$};
+
+  % Sensor
+  \node[block, left=2.5cm of delay] (sensor){Angle Sensor\\+ Camera};
+
+  % KF
+  \node[block, left=1.8cm of sensor] (kf)   {Kalman\\Filter};
+
+  % Output node
+  \node[right=1.2cm of plant] (out) {$\theta(t)$};
+
+  % Arrows - forward path
+  \draw[arrow] (ref)   -- (sum);
+  \draw[arrow] (sum)   -- node[signal,above]{$e$} (ctrl);
+  \draw[arrow] (ctrl)  -- node[signal,above]{$\tau$} (sat);
+  \draw[arrow] (sat)   -- node[signal,above]{$\tau_{clamp}$} (plant);
+  \draw[arrow] (plant) -- (out);
+
+  % Arrows - vertical drop to feedback path
+  \draw[arrow] (plant.south) -- (delay.north);
+  \draw[arrow] (delay)       -- (sensor);
+  \draw[arrow] (sensor)      -- node[signal,above]{$z_k$} (kf);
+  \draw[arrow] (kf)          -- node[signal,above]{$\hat{\theta}$} (sum.south)
+                              node[signal,right, pos=0.5] {};
+
+  % Negative feedback sign
+  \node[left=0.05cm of sum, yshift=-0.3cm] {\scriptsize $-$};
+  \node[above=0.05cm of sum] {\scriptsize $+$};
+
+  % External disturbance
+  \node[above=0.9cm of plant] (dist) {$\tau_{dist}$};
+  \draw[darrow] (dist) -- (plant);
+\end{tikzpicture}
+\caption{Closed-loop block diagram of the gimbal control system.  The
+Kalman filter provides a clean state estimate $\hat\theta$ to the
+comparator; the PID controller drives the error to zero through the
+motor and dynamics.}
+\label{fig:closedloop}
+\end{figure}
+
+\subsection{Latency Analysis}
+
+Let $\Delta t_{vision}$ be the processing delay from camera capture to
+pixel-error output, and $\Delta t_{comm}$ be the serial communication
+delay.  The total loop delay is:
+\begin{equation}
+  \Delta t_{loop} = \Delta t_{vision} + \Delta t_{comm}
+                  + \Delta t_{servo},
+\end{equation}
+where $\Delta t_{servo} \approx T_s/2$ (half a sample period, due to
+zero-order hold).  A delay of $\Delta t_{loop}$ imposes a phase budget
+constraint: the gain crossover frequency $\omega_c$ must satisfy
+\begin{equation}
+  \omega_c\,\Delta t_{loop} < \text{PM}_{budget},
+  \label{eq:phase_budget}
+\end{equation}
+where $\text{PM}_{budget}$ is the allowed phase-margin consumption from
+delay alone.  Typically $\omega_c < 1/(3\,\Delta t_{loop})$ for robust
+operation with $\ge 30°$ phase margin from delay alone.
+
+\paragraph{Example.}  With $\Delta t_{loop} = \SI{50}{\milli\second}$,
+the maximum crossover frequency is:
+\begin{equation}
+  \omega_c \lesssim \frac{1}{3 \times 0.05} \approx \SI{6.7}{\radian/\second}
+  \approx \SI{1.1}{\hertz}.
+\end{equation}
+This severely limits the tracking bandwidth and motivates minimising
+latency through hardware acceleration or predictive estimation.
+
+\subsection{Noise and Robustness}
+
+Measurement noise $\vect{v}_k$ enters the feedback loop through the
+sensor path.  High controller gain amplifies noise, leading to actuator
+chatter.  The Kalman filter and the derivative filter are key tools for
+keeping noise out of the feedback signal.
+
+Robustness to model uncertainty (unknown $J$, $b$, $\tau_{dist}$) can
+be assessed via the \emph{sensitivity function}:
+\begin{equation}
+  S(s) = \frac{1}{1 + G(s)C(s)},
+\end{equation}
+where $G(s)$ is the plant and $C(s)$ is the controller.  A small
+$\|S\|_\infty$ (the $\mathcal{H}_\infty$ norm) indicates good rejection
+of disturbances and model uncertainty.
+
+% ============================================================
+\section{Implementation Architecture}
+\label{sec:implementation}
+% ============================================================
+
+\subsection{High-Level Computer (Vision and Planning)}
+
+\paragraph{Software stack.}
+\begin{itemize}
+  \item \textbf{Image acquisition:} V4L2 (Linux) or DirectShow (Windows)
+        driver; OpenCV \texttt{VideoCapture} for a portable interface.
+  \item \textbf{Detection:} OpenCV image processing or a PyTorch/TensorRT
+        neural network.
+  \item \textbf{Estimation:} NumPy/SciPy Kalman filter, or a C++
+        implementation for lower latency.
+  \item \textbf{Control:} outer PID loop, reference generation.
+  \item \textbf{Communication:} serial protocol (UART over USB) at
+        \SI{115200}{\baud} or higher.
+\end{itemize}
+
+\paragraph{Timing.}  The PC loop runs synchronised with the camera frame
+rate (e.g., $f_{cam} = \SI{60}{\hertz}$, $T_{PC} =
+\SI{16.7}{\milli\second}$).  All processing must complete within one
+frame period.  If detection takes too long, a separate thread or process
+should run the detector asynchronously.
+
+\subsection{Microcontroller (Real-Time Motor Control)}
+
+\paragraph{Hardware.}  A 32-bit ARM Cortex-M4 (e.g., STM32F4) running
+at \SI{168}{\mega\hertz} is more than sufficient for a two-axis PID at
+\SI{1}{\kilo\hertz}.
+
+\paragraph{Inner control loop.}
+\begin{enumerate}
+  \item Read encoder/potentiometer angles (SPI or ADC).
+  \item Receive desired angle from PC (UART receive interrupt).
+  \item Compute angle error.
+  \item Run inner PID (\cref{eq:PID_discrete}).
+  \item Output PWM to motor driver.
+  \item Send current angles back to PC.
+\end{enumerate}
+All steps are executed in a timer interrupt service routine (ISR) at
+$T_{ISR} = \SI{1}{\milli\second}$.
+
+\subsection{Communication Protocol}
+
+A simple binary protocol minimises latency:
+
+\begin{center}
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Byte & Field & Type & Range & Notes \\
+\midrule
+0    & Header & \texttt{uint8} & \texttt{0xAA} & sync byte \\
+1–2  & $\theta_p^{cmd}$ & \texttt{int16} & $\pm180°\times 100$ & $0.01°$ resolution \\
+3–4  & $\theta_t^{cmd}$ & \texttt{int16} & $\pm90°\times 100$ & $0.01°$ resolution \\
+5    & Checksum & \texttt{uint8} & XOR of 1–4 & error detection \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+The microcontroller replies with the current angles in the same format.
+At \SI{115200}{\baud}, a 6-byte message takes
+$6\times 8/115200 \approx \SI{0.4}{\milli\second}$—negligible latency.
+
+\subsection{Timing and Real-Time Considerations}
+
+\begin{description}
+  \item[Priority inversion.] The serial receive must not block the
+    motor control ISR.  Use a lock-free ring buffer for inter-task
+    communication.
+  \item[Watchdog timer.] If no new command is received within
+    $\Delta t_{watchdog} = \SI{500}{\milli\second}$, the
+    microcontroller drives the motors to their safe (home) position.
+  \item[Clock synchronisation.] The PC and microcontroller clocks drift;
+    timestamp each message and correct in the estimator.
+\end{description}
+
+% ============================================================
+\section{Failure Modes and Limitations}
+\label{sec:failures}
+% ============================================================
+
+\subsection{Gimbal Lock as Coordinate Singularity}
+
+As derived in \cref{sec:gimbal_lock}, the Euler-angle kinematic
+equations become singular at $\theta = \pm 90°$.  For a pan-tilt
+turret with a limited tilt range (e.g., $[-60°, 60°]$), this is never
+reached in normal operation.  However, if the gimbal is extended to
+three axes, this singularity becomes a real failure mode.
+
+\subsection{Noise, Drift, and Lighting Changes}
+
+\begin{itemize}
+  \item \textbf{Image noise:} low-light conditions produce noisy pixel
+        measurements, degrading the centroid estimate.  Kalman filter
+        process noise $\mat{Q}$ should be tuned conservatively in
+        poor conditions.
+  \item \textbf{Illumination changes:} colour-based detectors fail when
+        lighting changes.  Adaptive thresholding or HSV normalisation
+        mitigates this.
+  \item \textbf{Motion blur:} fast target motion combined with a long
+        exposure smears the target across many pixels, biasing the
+        centroid.  Reduce exposure at the cost of increased noise.
+\end{itemize}
+
+\subsection{Latency-Induced Instability}
+
+If the processing delay $\Delta t_{loop}$ grows (e.g., due to a
+dropped network packet or a slow detection step), the phase margin
+erodes and the system may oscillate.  Mitigations:
+\begin{itemize}
+  \item Reduce detection workload (use a tracker instead of detector
+        every frame).
+  \item Add a Smith predictor to compensate for known delay.
+  \item Lower the controller gains dynamically when high latency is
+        detected.
+\end{itemize}
+
+\subsection{Mechanical Limitations}
+
+\begin{itemize}
+  \item \textbf{Backlash.} Gear lash causes a deadband in the
+        position response; hysteresis degrades tracking accuracy.
+        Use direct-drive or zero-backlash gearboxes for precision
+        applications.
+  \item \textbf{Resonance.} Flexible cable mounts or lightweight
+        structures may have resonant modes within the control bandwidth.
+        Use notch filters to attenuate these frequencies.
+  \item \textbf{Cable wrap.} Rotating joints with cables must not
+        over-rotate; hard and soft stops must be implemented.
+\end{itemize}
+
+% ============================================================
+\section{Extensions and Research Directions}
+\label{sec:extensions}
+% ============================================================
+
+\subsection{Three-Axis Gimbal}
+
+Adding a roll axis creates a full $\SO(3)$ attitude system.  The
+control must now use quaternion-based geometric control
+(\cref{sec:geo_control}) to avoid singularities.  Inertia coupling
+between axes requires full Euler–Lagrange dynamics (\cref{eq:coupled_dyn}).
+
+\subsection{Sensor Fusion with an IMU}
+
+An Inertial Measurement Unit (IMU) containing a 3-axis gyroscope and
+3-axis accelerometer can be mounted on the camera platform.  The
+gyroscope provides high-bandwidth, low-latency angular velocity; the
+accelerometer provides gravity direction (low-frequency absolute tilt).
+The complementary filter (\cref{eq:comp_filter}) or a full MEKF fuses
+the two, drastically improving the state estimate bandwidth and
+reducing dependence on slow vision measurements.
+
+\subsection{Nonlinear Control on SO(3)}
+
+The geometric PD controller (\cref{eq:geo_ctrl}) can be extended to
+a full geometric PID or to \emph{passivity-based control}, which
+guarantees stability even with model uncertainty.  The theoretical
+framework uses the language of Riemannian geometry on $\SO(3)$.
+
+\subsection{Multi-Target Tracking and Prediction}
+
+\begin{itemize}
+  \item \textbf{Joint probabilistic data association filter (JPDAF):}
+        associates measurements to multiple track hypotheses using
+        probabilistic logic.
+  \item \textbf{Interacting multiple models (IMM):}  maintains a bank
+        of Kalman filters, each with a different target motion model
+        (constant velocity, constant acceleration, coordinated turn),
+        and mixes their estimates.
+  \item \textbf{Learned trajectory prediction:}  a recurrent neural
+        network (LSTM) trained on target trajectory data can predict
+        future positions over a horizon of several frames, enabling
+        predictive control that compensates for latency.
+\end{itemize}
+
+\subsection{Visual Servoing}
+
+Image-based visual servoing (IBVS) bypasses the explicit 3D
+reconstruction step and directly controls the camera motion to
+drive image features to desired locations.  The \emph{interaction
+matrix} (image Jacobian) relates camera velocity to feature velocity:
+\begin{equation}
+  \dot{\vect{s}} = \mat{L}_s\,\vect{v}_c,
+\end{equation}
+where $\vect{s}$ is the feature vector (e.g., concatenated pixel
+coordinates) and $\vect{v}_c$ is the camera spatial velocity.
+Inverting $\mat{L}_s$ gives the control law.
+
+\subsection{Deep Reinforcement Learning}
+
+The full tracking task can be framed as a Markov decision process and
+solved with deep RL (e.g., Soft Actor-Critic, PPO).  The policy maps
+raw image observations to motor commands, end-to-end.  Training in
+simulation followed by zero-shot (or fine-tuned) transfer to hardware
+is an active research area.
+
+% ============================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% ============================================================
+
+We have presented a rigorous, pedagogically self-contained treatment of
+the science and engineering of a vision-based pan-tilt tracking gimbal.
+The key takeaways are as follows.
+
+\paragraph{Geometry.}  Three-dimensional rotation is captured by the
+Lie group $\SO(3)$, a three-dimensional manifold that admits no global
+singularity-free three-parameter chart.  Euler angles are intuitive
+and efficient for small ranges but singular at gimbal lock; quaternions
+and rotation matrices are globally non-singular.  Every coordinate-frame
+transformation in the system must be tracked carefully.
+
+\paragraph{Camera and Vision.}  The pinhole model projects 3D world
+points to 2D image pixels through the intrinsic matrix $\mat{K}$.  The
+image-plane error provides a direct, intuitive measurement of the
+pointing error that feeds the controller.
+
+\paragraph{State Estimation.}  Raw sensor measurements are noisy and
+arrive with latency.  The Kalman filter (or its nonlinear EKF
+extension) is the principled tool for fusing noisy measurements with a
+dynamic model to yield minimum-variance state estimates.  The
+complementary filter provides a simpler, tunable alternative for
+gyro-camera fusion.
+
+\paragraph{Dynamics.}  Each gimbal axis is governed by Newton's second
+law for rotation; in practice, servo dynamics, friction, backlash, and
+delay add complexity.  An accurate dynamic model is the foundation of
+both the Kalman filter's process model and the control design.
+
+\paragraph{Control.}  PID control is robust, widely understood, and
+sufficient for the pan-tilt problem with limited range.  For full
+$\SO(3)$ attitude tracking, geometric control on the quaternion error
+manifold provides global (almost) stability guarantees without
+singularities.  Latency is the central practical limitation: bandwidth
+must be traded against robustness.
+
+\paragraph{Implementation.}  The hardware/software split between a
+vision computer and a real-time microcontroller is standard practice.
+Clean interfaces (binary serial protocol, watchdog timers, ring
+buffers) are as important as the algorithms themselves.
+
+The vision-based tracking gimbal is thus a microcosm of modern robotics
+and control: a problem small enough to build on a desk, yet deep enough
+to touch the frontiers of geometry, estimation theory, nonlinear
+control, and machine learning.
+
+% ============================================================
+%  Bibliography (manual --- no .bib required)
+% ============================================================
+\begin{thebibliography}{99}
+
+\bibitem{Bullo2004}
+F.~Bullo and A.~D.~Lewis,
+\emph{Geometric Mechanics and Control of Nonholonomic Mechanical Systems}.
+Springer, 2004.
+
+\bibitem{Lee2010}
+T.~Lee, M.~Leok, and N.~H.~McClamroch,
+``Geometric tracking control of a quadrotor UAV on SE(3),''
+in \emph{Proc.\ 49th IEEE CDC}, 2010, pp.~5420--5425.
+
+\bibitem{Hartley2003}
+R.~Hartley and A.~Zisserman,
+\emph{Multiple View Geometry in Computer Vision}, 2nd ed.
+Cambridge University Press, 2003.
+
+\bibitem{Szeliski2022}
+R.~Szeliski,
+\emph{Computer Vision: Algorithms and Applications}, 2nd ed.
+Springer, 2022.
+
+\bibitem{Welch1995}
+G.~Welch and G.~Bishop,
+``An introduction to the Kalman filter,''
+University of North Carolina at Chapel Hill, Tech.\ Rep.\ TR-95-041, 1995.
+
+\bibitem{Simon2006}
+D.~Simon,
+\emph{Optimal State Estimation: Kalman, $H_\infty$, and Nonlinear Approaches}.
+Wiley, 2006.
+
+\bibitem{Murray1994}
+R.~M.~Murray, Z.~Li, and S.~S.~Sastry,
+\emph{A Mathematical Introduction to Robotic Manipulation}.
+CRC Press, 1994.
+
+\bibitem{Franklin2014}
+G.~F.~Franklin, J.~D.~Powell, and A.~Emami-Naeini,
+\emph{Feedback Control of Dynamic Systems}, 7th ed.
+Pearson, 2014.
+
+\bibitem{Astrom2006}
+K.~J.~{\AA}str{\"o}m and T.~H{\"a}gglund,
+\emph{Advanced PID Control}.
+ISA, 2006.
+
+\bibitem{Mahony2008}
+R.~Mahony, T.~Hamel, and J.-M.~Pflimlin,
+``Nonlinear complementary filters on the special orthogonal group,''
+\emph{IEEE Trans.\ Autom.\ Control}, vol.~53, no.~5, pp.~1203--1218, 2008.
+
+\bibitem{Bradski2000}
+G.~Bradski,
+``The OpenCV Library,''
+\emph{Dr.\ Dobb's Journal of Software Tools}, vol.~25, 2000.
+
+\end{thebibliography}
+
+\end{document}
